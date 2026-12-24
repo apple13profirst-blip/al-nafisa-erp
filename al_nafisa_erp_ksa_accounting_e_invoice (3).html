@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Al Nafisa ERP - KSA Accounting & E-Invoice</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome 6.4.0 -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- QRCode.js 1.0.0 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Chart.js for Dashboard -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #f1f5f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        /* Login Overlay */
+        #loginOverlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.96);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        /* QR Code box */
+        #qrcode {
+            width: 118px;
+            height: 118px;
+            border: 1.5px solid #166534;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #ffffff;
+            border-radius: 6px;
+        }
+        #qrcode img {
+            width: 108px !important;
+            height: 108px !important;
+        }
+        /* Print Styles for A4 Tax Invoice */
+        @media print {
+            @page { size: A4; margin: 8mm; }
+            .no-print, #sidebar, #topbar, #loginOverlay, #toastBanner { display: none !important; }
+            body { background: #ffffff !important; }
+            #mainWrapper { margin-left: 0 !important; padding: 0 !important; }
+            .app-section { display: none !important; }
+            #invoiceSection { display: block !important; }
+            #invoiceBox {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                max-width: 100% !important;
+            }
+            input, textarea, select {
+                border: none !important;
+                background: transparent !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+            }
+        }
+        /* Smooth custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+<!-- Toast Notification Banner (No alert/confirm) -->
+<div id="toastBanner" class="fixed bottom-5 right-5 z-[10500] hidden">
+    <div id="toastContent" class="px-4 py-2.5 rounded-lg shadow-lg text-sm font-semibold text-white bg-emerald-600 flex items-center gap-2"></div>
+</div>
+
+<!-- Login Overlay (Always shown on open/refresh) -->
+<div id="loginOverlay">
+    <div class="bg-white w-[92%] max-w-[820px] rounded-2xl overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-2">
+        <!-- Left Side: User Photo -->
+        <div class="hidden md:block bg-gradient-to-br from-slate-900 to-blue-900 relative min-h-[420px]">
+            <img id="loginProfilePhoto"
+                 src="WhatsApp Image 2026-12-24 at 7.34.13 PM_3.jpeg"
+                 alt="Profile Photo"
+                 class="w-full h-full object-cover object-top"
+                 onerror="this.onerror=null; this.src='WhatsApp Image 2026-12-24 at 7.34.13 PM.jpeg';">
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent flex flex-col justify-end p-6 text-white">
+                <div class="text-lg font-bold tracking-tight">Al Nafisa ERP</div>
+                <div class="text-xs text-slate-200">KSA Cloud Accounting, ZATCA E-Invoice &amp; Payroll</div>
+            </div>
+        </div>
+        <!-- Right Side: Login Form -->
+        <div class="p-8 md:p-10 flex flex-col justify-center">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 text-xl mb-3">
+                    <i class="fa fa-building"></i>
+                </div>
+                <h2 class="text-2xl font-extrabold text-slate-900">Al Nafisa ERP</h2>
+                <p class="text-xs text-slate-500 mt-1">Sign in to manage accounts &amp; invoices</p>
+            </div>
+            <div id="loginError" class="hidden mb-4 p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium text-center"></div>
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+                    <input type="text" id="loginUser" required autocomplete="off" placeholder="Enter username"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                    <input type="password" id="loginPass" required autocomplete="off" placeholder="Enter password"
+                           class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <button type="submit"
+                        class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow transition flex items-center justify-center gap-2">
+                    <i class="fa fa-sign-in-alt"></i> Login
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Main App Container (Hidden until logged in) -->
+<div id="appContainer" class="hidden min-h-screen">
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="no-print fixed top-0 left-0 h-screen w-64 bg-slate-900 text-slate-200 flex flex-col z-40">
+        <div class="p-5 border-b border-slate-800 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">
+                <i class="fa fa-chart-line"></i>
+            </div>
+            <div>
+                <div class="font-bold text-white text-sm leading-tight">Al Nafisa ERP</div>
+                <div class="text-[11px] text-slate-400">KSA Accounting Suite</div>
+            </div>
+        </div>
+        <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-sm">
+            <button onclick="showSection('dashboardSection')" data-nav="dashboardSection" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-emerald-600 text-white font-medium transition">
+                <i class="fa fa-home w-5 text-center"></i> Dashboard
+            </button>
+            <button onclick="showSection('invoiceSection')" data-nav="invoiceSection" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">
+                <i class="fa fa-file-invoice w-5 text-center"></i> Tax E-Invoice
+            </button>
+            <button onclick="showSection('historySection')" data-nav="historySection" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">
+                <span class="flex items-center gap-3"><i class="fa fa-history w-5 text-center"></i> Saved Invoices</span>
+                <span id="savedCount" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 font-bold">0</span>
+            </button>
+            <button onclick="showSection('customersSection')" data-nav="customersSection" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">
+                <i class="fa fa-users w-5 text-center"></i> Customers
+            </button>
+            <button onclick="showSection('expensesSection')" data-nav="expensesSection" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">
+                <i class="fa fa-wallet w-5 text-center"></i> Expenses
+            </button>
+            <button onclick="showSection('payrollSection')" data-nav="payrollSection" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">
+                <i class="fa fa-user-tie w-5 text-center"></i> Payroll &amp; Workers
+            </button>
+            <button onclick="showSection('settingsSection')" data-nav="settingsSection" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition">
+                <i class="fa fa-cog w-5 text-center"></i> Company Settings
+            </button>
+        </nav>
+        <div class="p-3 border-t border-slate-800">
+            <div class="flex items-center justify-between px-2 py-1.5 mb-2 text-xs text-slate-400">
+                <span>User: <strong id="loggedInUser" class="text-white">Admin</strong></span>
+                <span class="px-1.5 py-0.5 rounded bg-emerald-900/60 text-emerald-300 text-[10px]">KSA</span>
+            </div>
+            <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-red-600/90 text-slate-200 hover:text-white text-xs font-semibold transition">
+                <i class="fa fa-sign-out-alt"></i> Logout
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Wrapper -->
+    <div id="mainWrapper" class="ml-64 min-h-screen flex flex-col">
+
+        <!-- Topbar -->
+        <header id="topbar" class="no-print h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-30">
+            <div class="font-bold text-slate-800 text-sm" id="pageTitle">Dashboard Overview</div>
+            <div class="flex items-center gap-2">
+                <button onclick="createBlankInvoice()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                    <i class="fa fa-plus mr-1"></i> New Invoice
+                </button>
+                <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">
+                    <i class="fa fa-print mr-1"></i> Print / PDF
+                </button>
+            </div>
+        </header>
+
+        <!-- Content Area -->
+        <main class="p-5 md:p-6 flex-1">
+
+            <!-- 1. DASHBOARD SECTION -->
+            <section id="dashboardSection" class="app-section space-y-6">
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">Total Revenue (SAR)</span>
+                            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa fa-coins"></i></span>
+                        </div>
+                        <div class="text-xl font-extrabold text-slate-900" id="kpiRevenue">0.00</div>
+                        <div class="text-[11px] text-emerald-600 mt-1">Including 15% VAT</div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">Total Expenses (SAR)</span>
+                            <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa fa-wallet"></i></span>
+                        </div>
+                        <div class="text-xl font-extrabold text-slate-900" id="kpiExpenses">0.00</div>
+                        <div class="text-[11px] text-slate-500 mt-1">Recorded company costs</div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">Net Profit (SAR)</span>
+                            <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center"><i class="fa fa-chart-pie"></i></span>
+                        </div>
+                        <div class="text-xl font-extrabold text-slate-900" id="kpiProfit">0.00</div>
+                        <div class="text-[11px] text-blue-600 mt-1">Revenue minus expenses</div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">VAT Payable (15%)</span>
+                            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa fa-percent"></i></span>
+                        </div>
+                        <div class="text-xl font-extrabold text-slate-900" id="kpiVat">0.00</div>
+                        <div class="text-[11px] text-amber-600 mt-1">ZATCA Tax Output</div>
+                    </div>
+                </div>
+
+                <!-- Chart & Recent Invoices -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                        <h3 class="text-sm font-bold text-slate-800 mb-3">Financial Summary (SAR)</h3>
+                        <div class="h-64">
+                            <canvas id="financeChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-slate-800">Recent Invoices</h3>
+                            <button onclick="showSection('historySection')" class="text-xs text-emerald-600 font-semibold hover:underline">View All</button>
+                        </div>
+                        <div id="recentInvoicesList" class="space-y-2.5 text-xs"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. TAX E-INVOICE EDITOR SECTION -->
+            <section id="invoiceSection" class="app-section hidden">
+                <div class="no-print max-w-[850px] mx-auto mb-3 flex flex-wrap gap-2 justify-between items-center">
+                    <div class="flex gap-2">
+                        <button onclick="saveCurrentInvoice()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
+                            <i class="fa fa-save mr-1"></i> Save Invoice
+                        </button>
+                        <button onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm">
+                            <i class="fa fa-print mr-1"></i> Print / Save PDF
+                        </button>
+                    </div>
+                    <button onclick="createBlankInvoice()" class="px-3 py-1.5 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 text-xs font-semibold">
+                        <i class="fa fa-plus mr-1"></i> New Blank
+                    </button>
+                </div>
+
+                <div id="invoiceBox" class="bg-white max-w-[850px] mx-auto p-6 border border-slate-300 rounded-lg shadow-md">
+                    <!-- Header Banner SVG -->
+                    <svg viewBox="0 0 1000 105" style="width: 100%; height: auto; display: block;">
+                        <g transform="translate(0, 5)">
+                            <path d="M 0 75 L 35 12 L 55 12 L 20 75 Z" fill="#1e3a8a"/>
+                            <path d="M 22 75 L 45 32 L 60 32 L 37 75 Z" fill="#68bd45"/>
+                            <rect x="58" y="22" width="22" height="53" fill="#68bd45"/>
+                            <text x="90" y="72" font-family="Arial, sans-serif" font-weight="900" font-size="32" fill="#1e3a8a">-NAFISA</text>
+                            <line x1="90" y1="78" x2="215" y2="78" stroke="#68bd45" stroke-width="3"/>
+                            <text x="5" y="94" font-family="Arial, sans-serif" font-weight="bold" font-size="11" fill="#1e3a8a">Building Construction Contracting Company</text>
+                        </g>
+                        <polygon points="245,0 270,0 335,105 310,105" fill="#68bd45"/>
+                        <polygon points="280,0 305,0 370,105 345,105" fill="#1e3a8a"/>
+                        <polygon points="315,0 1000,0 1000,105 380,105" fill="#68bd45"/>
+                        <text x="980" y="62" font-family="Arial, sans-serif" font-weight="bold" font-size="22" fill="#ffffff" text-anchor="end">C.R:4031322240 : س.ت</text>
+                    </svg>
+
+                    <div class="bg-emerald-50 text-emerald-900 text-center font-bold text-sm py-1.5 my-3 rounded">
+                        Tax E-Invoice - الفاتورة الإلكترونية الضريبية
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-3 text-[11px]">
+                        <!-- Bill From / Bill To -->
+                        <div>
+                            <div class="font-bold text-slate-900">Bill From / الفواتير من</div>
+                            <input type="text" id="sellerName" value="Al Nafisa Building Construction Company" oninput="calculateTotals()" class="w-full font-bold border-0 p-0 focus:outline-none">
+                            <div class="text-slate-500">شركة النفيسا بالدينج كونستركشن للمقاولات</div>
+                            <div id="sellerAddressDisplay">Al Mwafi-23953-Thuwal-4711</div>
+                            <div class="mb-2">CR Number: <span id="sellerCrDisplay">4031322240</span></div>
+
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-bold text-slate-900">Bill To / إعداد الفواتير</span>
+                                <select id="customerDropdown" onchange="selectCustomerFromDropdown()" class="no-print border border-slate-300 rounded px-1.5 py-0.5 text-[10px]">
+                                    <option value="">-- Select Customer --</option>
+                                </select>
+                            </div>
+                            <input type="text" id="clientName" placeholder="Customer English Name" class="w-full font-bold border-b border-slate-200 py-0.5 focus:outline-none">
+                            <input type="text" id="clientArabic" placeholder="Customer Arabic Name" class="w-full text-slate-500 border-b border-slate-200 py-0.5 focus:outline-none">
+                            <input type="text" id="clientAddress" placeholder="Customer Address" class="w-full border-b border-slate-200 py-0.5 focus:outline-none">
+                            <div class="flex items-center gap-1 mt-0.5">
+                                <span class="font-bold">VAT No:</span>
+                                <input type="text" id="clientVat" placeholder="310xxxxxxxxxxxx" class="flex-1 border-b border-slate-200 focus:outline-none">
+                            </div>
+                            <div class="flex items-center gap-1 mt-0.5">
+                                <span class="font-bold">CR No:</span>
+                                <input type="text" id="clientCr" placeholder="1010xxxxxx" class="flex-1 border-b border-slate-200 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Invoice Metadata Table -->
+                        <div>
+                            <table class="w-full border-collapse border border-slate-300 text-[10.5px]">
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1 w-[48%]">Invoice Number / رقم الفاتورة</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="text" id="invoiceNo" class="w-full focus:outline-none font-bold"></td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1">Invoice Date / تاريخ الفاتورة</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="date" id="invoiceDate" onchange="calculateTotals()" class="w-full focus:outline-none"></td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1">Our VAT Number / رقم الضريبة</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="text" id="sellerVat" value="312868153200003" onchange="calculateTotals()" class="w-full font-bold focus:outline-none"></td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1">Credit Days / أيام الائتمان</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="text" id="creditDays" value="30" class="w-full focus:outline-none"></td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1">Payment Mode / طريقة الدفع</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="text" id="paymentMode" value="Bank" class="w-full focus:outline-none"></td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1">Reference No / رقم المرجع</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="text" id="referenceNo" class="w-full focus:outline-none"></td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1">PO Number / رقم الموقع</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="text" id="poNumber" class="w-full focus:outline-none"></td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1">Project Name / اسم المشروع</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="text" id="projectName" class="w-full focus:outline-none"></td>
+                                </tr>
+                                <tr>
+                                    <td class="border border-slate-300 bg-emerald-50 text-emerald-900 font-bold px-2 py-1">Subject / موضوعات</td>
+                                    <td class="border border-slate-300 px-1.5 py-0.5"><input type="text" id="subjectText" class="w-full focus:outline-none"></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <input type="text" id="introLine" class="w-full text-center font-bold text-[11px] mb-2 focus:outline-none">
+
+                    <!-- Items Table -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse border border-slate-300 text-[10.5px]">
+                            <thead>
+                                <tr class="bg-emerald-900 text-white">
+                                    <th class="border border-slate-300 py-1.5 px-1 w-8">SL</th>
+                                    <th class="border border-slate-300 py-1.5 px-2 text-left">Description / اسم</th>
+                                    <th class="border border-slate-300 py-1.5 px-1 w-16">Qty</th>
+                                    <th class="border border-slate-300 py-1.5 px-1 w-14">Unit</th>
+                                    <th class="border border-slate-300 py-1.5 px-1 w-14">Rate</th>
+                                    <th class="border border-slate-300 py-1.5 px-1 w-16">Total</th>
+                                    <th class="border border-slate-300 py-1.5 px-1 w-10">Dis%</th>
+                                    <th class="border border-slate-300 py-1.5 px-1 w-10">Vat%</th>
+                                    <th class="border border-slate-300 py-1.5 px-1 w-16">VAT Amt</th>
+                                    <th class="border border-slate-300 py-1.5 px-1 w-20">Total w/ VAT</th>
+                                    <th class="no-print border border-slate-300 py-1.5 px-1 w-7">X</th>
+                                </tr>
+                            </thead>
+                            <tbody id="itemsBody"></tbody>
+                        </table>
+                    </div>
+
+                    <button onclick="addRow()" class="no-print mt-2 mb-3 px-2.5 py-1 rounded border border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold">
+                        + Add Row
+                    </button>
+
+                    <!-- Summary Bar -->
+                    <table class="w-full border-collapse border border-slate-300 text-[11px] mb-3 mt-1">
+                        <tr>
+                            <td class="border border-slate-300 bg-slate-50 px-2 py-1.5 font-bold w-[52%]">
+                                <input type="text" id="amountInWords" readonly class="w-full bg-transparent font-bold focus:outline-none">
+                            </td>
+                            <td class="border border-slate-300 px-2 py-1.5 font-bold text-center w-[14%]">Net: <span id="subTotalSum">0.00</span></td>
+                            <td class="border border-slate-300 px-2 py-1.5 font-bold text-center w-[14%]">VAT: <span id="vatTotalSum">0.00</span></td>
+                            <td class="border border-slate-300 px-2 py-1.5 font-bold text-center bg-emerald-50 text-emerald-900 w-[20%]">Total: <span id="grandTotalSum">0.00</span></td>
+                        </tr>
+                    </table>
+
+                    <!-- Bank & QR -->
+                    <div class="flex items-center justify-between text-[11px] mt-3">
+                        <div>
+                            <div class="font-bold mb-1">Bank Details / تفاصيل التحويل</div>
+                            <table class="text-[11px]">
+                                <tr><td class="font-bold pr-3">Bank Name:</td><td id="bankNameDisplay">SAB-Al Awal</td></tr>
+                                <tr><td class="font-bold pr-3">IBAN:</td><td id="ibanDisplay">SA1945000000221592009001</td></tr>
+                                <tr><td class="font-bold pr-3">Account No:</td><td id="acctNoDisplay">221592009001</td></tr>
+                            </table>
+                        </div>
+                        <div id="qrcode"></div>
+                    </div>
+
+                    <!-- Footer SVG -->
+                    <svg viewBox="0 0 1000 65" style="width: 100%; height: auto; display: block; margin-top: 16px;">
+                        <polygon points="0,0 110,0 80,65 0,65" fill="#68bd45"/>
+                        <polygon points="110,0 130,0 100,65 80,65" fill="#1e3a8a"/>
+                        <polygon points="130,0 870,0 890,65 100,65" fill="#f0f3f8"/>
+                        <polygon points="870,0 890,0 920,65 900,65" fill="#1e3a8a"/>
+                        <polygon points="890,0 1000,0 1000,65 920,65" fill="#68bd45"/>
+                        <text x="270" y="24" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#1e3a8a" text-anchor="middle">+966 55 003 6129</text>
+                        <text x="270" y="44" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#1e3a8a" text-anchor="middle">info@alnafisaayat.com | www.alnafisaayat.com</text>
+                        <text x="640" y="24" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#1e3a8a" text-anchor="middle">Al Mwafi - Al corniche Dist. - Thuwal - KSA</text>
+                        <text x="640" y="44" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#1e3a8a" text-anchor="middle">الموافي - حي الكورنيش - ثول - المملكة العربية السعودية</text>
+                    </svg>
+                </div>
+            </section>
+
+            <!-- 3. SAVED INVOICES HISTORY -->
+            <section id="historySection" class="app-section hidden">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 border-b border-slate-200 flex justify-between items-center">
+                        <h3 class="font-bold text-slate-800 text-sm">Saved Invoices</h3>
+                        <button onclick="createBlankInvoice()" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">+ Create New</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-600 uppercase">
+                                <tr>
+                                    <th class="px-4 py-3">Invoice #</th>
+                                    <th class="px-4 py-3">Date</th>
+                                    <th class="px-4 py-3">Customer</th>
+                                    <th class="px-4 py-3 text-right">Net</th>
+                                    <th class="px-4 py-3 text-right">VAT</th>
+                                    <th class="px-4 py-3 text-right">Grand Total (SAR)</th>
+                                    <th class="px-4 py-3 text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. CUSTOMERS SECTION -->
+            <section id="customersSection" class="app-section hidden space-y-4">
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-sm mb-3">Add / Update Customer</h3>
+                    <input type="hidden" id="editCustIndex" value="-1">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                        <input type="text" id="custEngName" placeholder="Customer English Name" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <input type="text" id="custArName" placeholder="Customer Arabic Name" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <input type="text" id="custAddress" placeholder="Address" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <input type="text" id="custVat" placeholder="VAT Number" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <input type="text" id="custCr" placeholder="CR Number" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <button onclick="saveCustomer()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">Save Customer</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-slate-50 text-slate-600 uppercase">
+                            <tr>
+                                <th class="px-4 py-3">Customer Name</th>
+                                <th class="px-4 py-3">Address</th>
+                                <th class="px-4 py-3">VAT No</th>
+                                <th class="px-4 py-3">CR No</th>
+                                <th class="px-4 py-3 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customersTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 5. EXPENSES SECTION -->
+            <section id="expensesSection" class="app-section hidden space-y-4">
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-sm mb-3">Record Expense</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
+                        <input type="date" id="expDate" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <select id="expCategory" class="px-3 py-2 rounded-lg border border-slate-300">
+                            <option value="Salary & Wages">Salary &amp; Wages</option>
+                            <option value="Office / Camp Rent">Office / Camp Rent</option>
+                            <option value="Fuel & Transport">Fuel &amp; Transport</option>
+                            <option value="Materials & Tools">Materials &amp; Tools</option>
+                            <option value="Government Fees">Government Fees</option>
+                            <option value="Other">Other</option>
+                        </select>
+                        <input type="text" id="expDesc" placeholder="Description" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <input type="number" step="any" id="expAmount" placeholder="Amount (SAR)" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <button onclick="addExpense()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">+ Add Expense</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-slate-50 text-slate-600 uppercase">
+                            <tr>
+                                <th class="px-4 py-3">Date</th>
+                                <th class="px-4 py-3">Category</th>
+                                <th class="px-4 py-3">Description</th>
+                                <th class="px-4 py-3 text-right">Amount (SAR)</th>
+                                <th class="px-4 py-3 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expensesTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 6. PAYROLL / WORKERS SECTION -->
+            <section id="payrollSection" class="app-section hidden space-y-4">
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-sm mb-3">Add Worker / Payroll Entry</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
+                        <input type="text" id="payName" placeholder="Worker Name" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <input type="text" id="payTrade" placeholder="Trade (e.g. Welder)" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <input type="number" step="any" id="payHours" placeholder="Hours / Days" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <input type="number" step="any" id="payRate" placeholder="Rate (SAR)" class="px-3 py-2 rounded-lg border border-slate-300">
+                        <button onclick="addPayroll()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">+ Add Entry</button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-slate-50 text-slate-600 uppercase">
+                            <tr>
+                                <th class="px-4 py-3">Worker Name</th>
+                                <th class="px-4 py-3">Trade</th>
+                                <th class="px-4 py-3 text-right">Hours/Days</th>
+                                <th class="px-4 py-3 text-right">Rate (SAR)</th>
+                                <th class="px-4 py-3 text-right">Total Salary (SAR)</th>
+                                <th class="px-4 py-3 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="payrollTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 7. COMPANY SETTINGS -->
+            <section id="settingsSection" class="app-section hidden">
+                <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm max-w-2xl">
+                    <h3 class="font-bold text-slate-800 text-base mb-4">Company &amp; Bank Settings</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                        <div>
+                            <label class="block font-semibold mb-1">Company Name</label>
+                            <input type="text" id="setCompanyName" class="w-full px-3 py-2 rounded-lg border border-slate-300">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">CR Number</label>
+                            <input type="text" id="setCr" class="w-full px-3 py-2 rounded-lg border border-slate-300">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">VAT Number</label>
+                            <input type="text" id="setVat" class="w-full px-3 py-2 rounded-lg border border-slate-300">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">Address</label>
+                            <input type="text" id="setAddress" class="w-full px-3 py-2 rounded-lg border border-slate-300">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">Bank Name</label>
+                            <input type="text" id="setBank" class="w-full px-3 py-2 rounded-lg border border-slate-300">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">IBAN</label>
+                            <input type="text" id="setIban" class="w-full px-3 py-2 rounded-lg border border-slate-300">
+                        </div>
+                    </div>
+                    <button onclick="saveSettings()" class="mt-4 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                        Save Settings
+                    </button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<script>
+    // Storage Keys
+    const INV_KEY = 'alnafisa_erp_invoices';
+    const CUST_KEY = 'alnafisa_erp_customers';
+    const EXP_KEY = 'alnafisa_erp_expenses';
+    const PAY_KEY = 'alnafisa_erp_payroll';
+    const SET_KEY = 'alnafisa_erp_settings';
+
+    // Login Credentials (In-memory auth: always asks on refresh)
+    const USERS = { 'rupok': '1234', 'admin': 'admin123' };
+    let currentUser = null;
+    let financeChart = null;
+
+    // Safe Storage Fallback
+    const memStore = {};
+    function storeGet(k) {
+        try { return localStorage.getItem(k); } catch (e) { return memStore[k] || null; }
+    }
+    function storeSet(k, v) {
+        try { localStorage.setItem(k, v); } catch (e) { memStore[k] = v; }
+    }
+
+    // Default Seed Data
+    const DEFAULT_CUSTOMER = {
+        name: "  ",
+        arabic:"  ", 
+        address: "   ",
+        vat: "  ",
+        cr: "  "
+    };
+
+    const SAMPLE_INVOICE = {
+        id: 1,
+        invoiceNo: "0001",
+        date: "2026-03-02",
+        clientName: DEFAULT_CUSTOMER.name,
+        clientArabic: DEFAULT_CUSTOMER.arabic,
+        clientAddress: DEFAULT_CUSTOMER.address,
+        clientVat: DEFAULT_CUSTOMER.vat,
+        clientCr: DEFAULT_CUSTOMER.cr,
+        creditDays: "30",
+        paymentMode: "Bank",
+        referenceNo: "2280405701",
+        poNumber: "22/01/2026",
+        projectName: "Jizan Baish - Factory",
+        subjectText: "Invoice For Month Of February 2026",
+        introLine: "We Are Pleased To Submit Our Monthly Invoice For The Supply Of Manpower",
+        items: [
+            { name: "MIG Welder Foreman", qty: 230, unit: "Hours", rate: 27, dis: 0, vat: 15 },
+            { name: "MIG Welder", qty: 1928.5, unit: "Hours", rate: 23, dis: 0, vat: 15 },
+            { name: "Electrician", qty: 85, unit: "Hours", rate: 16, dis: 0, vat: 15 },
+            { name: "Safety Officer", qty: 100, unit: "Hours", rate: 25, dis: 0, vat: 15 },
+            { name: "Labour", qty: 1992.5, unit: "Hours", rate: 12, dis: 0, vat: 15 }
+        ]
+    };
+
+    const DEFAULT_SETTINGS = {
+        companyName: "Al Nafisa Building Construction Company",
+        cr: "4031322240",
+        vat: "312868153200003",
+        address: "Al Mwafi-23953-Thuwal-4711",
+        bank: "SAB-Al Awal",
+        iban: "SA1945000000221592009001"
+    };
+
+    // Helpers
+    function escapeHtml(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, color = 'bg-emerald-600') {
+        const banner = document.getElementById('toastBanner');
+        const content = document.getElementById('toastContent');
+        content.className = `px-4 py-2.5 rounded-lg shadow-lg text-sm font-semibold text-white ${color} flex items-center gap-2`;
+        content.textContent = msg;
+        banner.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => banner.classList.add('hidden'), 2500);
+    }
+
+    // Auth
+    function handleLogin(e) {
+        e.preventDefault();
+        const u = document.getElementById('loginUser').value.trim();
+        const p = document.getElementById('loginPass').value;
+        const err = document.getElementById('loginError');
+        if (Object.prototype.hasOwnProperty.call(USERS, u.toLowerCase()) && USERS[u.toLowerCase()] === p) {
+            currentUser = u;
+            err.classList.add('hidden');
+            applyAuthState();
+            showToast(`Welcome, ${u}!`);
+            updateDashboard();
+        } else {
+            err.textContent = 'Username বা Password ভুল আছে।';
+            err.classList.remove('hidden');
+        }
+    }
+
+    function logout() {
+        currentUser = null;
+        document.getElementById('loginUser').value = '';
+        document.getElementById('loginPass').value = '';
+        applyAuthState();
+    }
+
+    function applyAuthState() {
+        const overlay = document.getElementById('loginOverlay');
+        const container = document.getElementById('appContainer');
+        if (currentUser) {
+            overlay.style.display = 'none';
+            container.classList.remove('hidden');
+            document.getElementById('loggedInUser').textContent = currentUser;
+        } else {
+            overlay.style.display = 'flex';
+            container.classList.add('hidden');
+        }
+    }
+
+    // Navigation
+    const SECTION_TITLES = {
+        dashboardSection: 'Dashboard Overview',
+        invoiceSection: 'Tax E-Invoice Editor (ZATCA)',
+        historySection: 'Saved Invoices History',
+        customersSection: 'Customer Management',
+        expensesSection: 'Expense Tracking',
+        payrollSection: 'Payroll & Worker Management',
+        settingsSection: 'Company Settings'
+    };
+
+    function showSection(id) {
+        document.querySelectorAll('.app-section').forEach(s => s.classList.add('hidden'));
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('hidden');
+        document.getElementById('pageTitle').textContent = SECTION_TITLES[id] || 'Al Nafisa ERP';
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            if (btn.dataset.nav === id) {
+                btn.className = 'nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg bg-emerald-600 text-white font-medium transition';
+            } else {
+                btn.className = 'nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg hover:bg-slate-800 text-slate-300 font-medium transition';
+            }
+        });
+
+        if (id === 'dashboardSection') updateDashboard();
+        if (id === 'historySection') renderHistory();
+        if (id === 'customersSection') renderCustomers();
+        if (id === 'expensesSection') renderExpenses();
+        if (id === 'payrollSection') renderPayroll();
+    }
+
+    // Data Accessors
+    const getList = k => { try { return JSON.parse(storeGet(k) || '[]'); } catch (e) { return []; } };
+    const getSettings = () => { try { return JSON.parse(storeGet(SET_KEY)) || DEFAULT_SETTINGS; } catch (e) { return DEFAULT_SETTINGS; } };
+
+    // Invoice Math
+    function computeInvoiceTotals(inv) {
+        let net = 0, vat = 0, grand = 0;
+        (inv.items || []).forEach(it => {
+            const total = (parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0);
+            const disAmt = total * ((parseFloat(it.dis) || 0) / 100);
+            const taxable = total - disAmt;
+            const vatAmt = taxable * ((parseFloat(it.vat) || 0) / 100);
+            net += taxable;
+            vat += vatAmt;
+            grand += taxable + vatAmt;
+        });
+        return { net, vat, grand };
+    }
+
+    // Dashboard & Chart
+    function updateDashboard() {
+        const invoices = getList(INV_KEY);
+        const expenses = getList(EXP_KEY);
+        const payroll = getList(PAY_KEY);
+
+        let rev = 0, vatTotal = 0;
+        invoices.forEach(inv => {
+            const t = computeInvoiceTotals(inv);
+            rev += t.grand;
+            vatTotal += t.vat;
+        });
+
+        const expSum = expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+        const paySum = payroll.reduce((s, p) => s + ((parseFloat(p.hours) || 0) * (parseFloat(p.rate) || 0)), 0);
+        const totalOut = expSum + paySum;
+        const profit = rev - totalOut;
+
+        document.getElementById('kpiRevenue').textContent = rev.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('kpiExpenses').textContent = totalOut.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('kpiProfit').textContent = profit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('kpiVat').textContent = vatTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('savedCount').textContent = invoices.length;
+
+        // Recent invoices list
+        const recentEl = document.getElementById('recentInvoicesList');
+        if (!invoices.length) {
+            recentEl.innerHTML = '<div class="text-slate-400 text-center py-4">No invoices yet.</div>';
+        } else {
+            recentEl.innerHTML = invoices.slice(0, 5).map((inv, idx) => {
+                const t = computeInvoiceTotals(inv);
+                return `
+                    <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 hover:bg-emerald-50 cursor-pointer transition" onclick="loadInvoiceByIdx(${idx})">
+                        <div>
+                            <div class="font-bold text-slate-800">#${escapeHtml(inv.invoiceNo)} — ${escapeHtml((inv.clientName || '').slice(0, 22))}</div>
+                            <div class="text-[10px] text-slate-500">${escapeHtml(inv.date)}</div>
+                        </div>
+                        <div class="font-bold text-emerald-700">${t.grand.toFixed(2)}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Chart.js
+        const ctx = document.getElementById('financeChart');
+        if (ctx && typeof Chart !== 'undefined') {
+            if (financeChart) financeChart.destroy();
+            financeChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Revenue (Incl. VAT)', 'Expenses', 'Payroll', 'Net Profit'],
+                    datasets: [{
+                        label: 'SAR',
+                        data: [rev, expSum, paySum, Math.max(0, profit)],
+                        backgroundColor: ['#10b981', '#f43f5e', '#f59e0b', '#3b82f6'],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+    }
+
+    // Invoice Editor Rows
+    function addRow(item = {}) {
+        const tbody = document.getElementById('itemsBody');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="sl-cell border border-slate-300 text-center py-1"></td>
+            <td class="border border-slate-300 px-1"><input type="text" class="item-name w-full focus:outline-none" value="${escapeHtml(item.name || '')}" placeholder="Description"></td>
+            <td class="border border-slate-300 px-1"><input type="number" step="any" class="item-qty w-full text-center focus:outline-none" value="${item.qty ?? 1}" oninput="calculateTotals()"></td>
+            <td class="border border-slate-300 px-1"><input type="text" class="item-unit w-full text-center focus:outline-none" value="${escapeHtml(item.unit || 'Hours')}"></td>
+            <td class="border border-slate-300 px-1"><input type="number" step="any" class="item-rate w-full text-center focus:outline-none" value="${item.rate ?? 0}" oninput="calculateTotals()"></td>
+            <td class="item-total border border-slate-300 text-center px-1">0.00</td>
+            <td class="border border-slate-300 px-1"><input type="number" step="any" class="item-dis w-full text-center focus:outline-none" value="${item.dis ?? 0}" oninput="calculateTotals()"></td>
+            <td class="border border-slate-300 px-1"><input type="number" step="any" class="item-vat w-full text-center focus:outline-none" value="${item.vat ?? 15}" oninput="calculateTotals()"></td>
+            <td class="item-vat-amt border border-slate-300 text-center px-1">0.00</td>
+            <td class="item-grand border border-slate-300 text-center font-bold px-1">0.00</td>
+            <td class="no-print border border-slate-300 text-center"><button type="button" class="text-rose-600 font-bold" onclick="this.closest('tr').remove(); renumberRows(); calculateTotals();">&times;</button></td>
+        `;
+        tbody.appendChild(tr);
+        renumberRows();
+        calculateTotals();
+    }
+
+    function renumberRows() {
+        document.querySelectorAll('#itemsBody tr').forEach((r, i) => r.querySelector('.sl-cell').textContent = i + 1);
+    }
+
+    function calculateTotals() {
+        let netSum = 0, vatSum = 0, grandSum = 0;
+        document.querySelectorAll('#itemsBody tr').forEach(r => {
+            const qty = parseFloat(r.querySelector('.item-qty').value) || 0;
+            const rate = parseFloat(r.querySelector('.item-rate').value) || 0;
+            const disPct = parseFloat(r.querySelector('.item-dis').value) || 0;
+            const vatPct = parseFloat(r.querySelector('.item-vat').value) || 0;
+            const total = qty * rate;
+            const taxable = total - (total * disPct / 100);
+            const vatAmt = taxable * vatPct / 100;
+            const grand = taxable + vatAmt;
+            r.querySelector('.item-total').textContent = total.toFixed(2);
+            r.querySelector('.item-vat-amt').textContent = vatAmt.toFixed(2);
+            r.querySelector('.item-grand').textContent = grand.toFixed(2);
+            netSum += taxable; vatSum += vatAmt; grandSum += grand;
+        });
+        document.getElementById('subTotalSum').textContent = netSum.toFixed(2);
+        document.getElementById('vatTotalSum').textContent = vatSum.toFixed(2);
+        document.getElementById('grandTotalSum').textContent = grandSum.toFixed(2);
+        document.getElementById('amountInWords').value = `SAR ${grandSum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Only`;
+        renderQR(grandSum, vatSum);
+    }
+
+    function encodeTlv(tag, val) {
+        const bytes = new TextEncoder().encode(String(val));
+        return [tag, bytes.length, ...bytes];
+    }
+
+    function renderQR(total, vat) {
+        const box = document.getElementById('qrcode');
+        if (!box || typeof QRCode === 'undefined') return;
+        box.innerHTML = '';
+        try {
+            const tlv = [
+                ...encodeTlv(1, document.getElementById('sellerName').value || ''),
+                ...encodeTlv(2, document.getElementById('sellerVat').value || ''),
+                ...encodeTlv(3, (document.getElementById('invoiceDate').value || '2026-03-02') + 'T00:00:00Z'),
+                ...encodeTlv(4, total.toFixed(2)),
+                ...encodeTlv(5, vat.toFixed(2))
+            ];
+            let bin = '';
+            tlv.forEach(b => bin += String.fromCharCode(b));
+            new QRCode(box, { text: btoa(bin), width: 108, height: 108, correctLevel: QRCode.CorrectLevel.M });
+        } catch (e) {}
+    }
+
+    function loadInvoiceToEditor(inv) {
+        document.getElementById('invoiceNo').value = inv.invoiceNo || '';
+        document.getElementById('invoiceDate').value = inv.date || '';
+        document.getElementById('clientName').value = inv.clientName || '';
+        document.getElementById('clientArabic').value = inv.clientArabic || '';
+        document.getElementById('clientAddress').value = inv.clientAddress || '';
+        document.getElementById('clientVat').value = inv.clientVat || '';
+        document.getElementById('clientCr').value = inv.clientCr || '';
+        document.getElementById('creditDays').value = inv.creditDays || '30';
+        document.getElementById('paymentMode').value = inv.paymentMode || 'Bank';
+        document.getElementById('referenceNo').value = inv.referenceNo || '';
+        document.getElementById('poNumber').value = inv.poNumber || '';
+        document.getElementById('projectName').value = inv.projectName || '';
+        document.getElementById('subjectText').value = inv.subjectText || '';
+        document.getElementById('introLine').value = inv.introLine || '';
+        document.getElementById('itemsBody').innerHTML = '';
+        (inv.items && inv.items.length ? inv.items : [{}]).forEach(it => addRow(it));
+        showSection('invoiceSection');
+    }
+
+    function saveCurrentInvoice() {
+        calculateTotals();
+        const items = Array.from(document.querySelectorAll('#itemsBody tr')).map(r => ({
+            name: r.querySelector('.item-name').value.trim(),
+            qty: parseFloat(r.querySelector('.item-qty').value) || 0,
+            unit: r.querySelector('.item-unit').value.trim(),
+            rate: parseFloat(r.querySelector('.item-rate').value) || 0,
+            dis: parseFloat(r.querySelector('.item-dis').value) || 0,
+            vat: parseFloat(r.querySelector('.item-vat').value) || 0
+        }));
+        const inv = {
+            id: Date.now(),
+            invoiceNo: document.getElementById('invoiceNo').value.trim() || '0001',
+            date: document.getElementById('invoiceDate').value || new Date().toISOString().split('T')[0],
+            clientName: document.getElementById('clientName').value.trim(),
+            clientArabic: document.getElementById('clientArabic').value.trim(),
+            clientAddress: document.getElementById('clientAddress').value.trim(),
+            clientVat: document.getElementById('clientVat').value.trim(),
+            clientCr: document.getElementById('clientCr').value.trim(),
+            creditDays: document.getElementById('creditDays').value.trim(),
+            paymentMode: document.getElementById('paymentMode').value.trim(),
+            referenceNo: document.getElementById('referenceNo').value.trim(),
+            poNumber: document.getElementById('poNumber').value.trim(),
+            projectName: document.getElementById('projectName').value.trim(),
+            subjectText: document.getElementById('subjectText').value.trim(),
+            introLine: document.getElementById('introLine').value.trim(),
+            items
+        };
+        const list = getList(INV_KEY);
+        const idx = list.findIndex(x => x.invoiceNo === inv.invoiceNo);
+        if (idx >= 0) list[idx] = inv; else list.unshift(inv);
+        storeSet(INV_KEY, JSON.stringify(list));
+        document.getElementById('savedCount').textContent = list.length;
+        showToast(`Invoice #${inv.invoiceNo} saved!`);
+    }
+
+    function createBlankInvoice() {
+        const list = getList(INV_KEY);
+        loadInvoiceToEditor({
+            invoiceNo: String(list.length + 1).padStart(4, '0'),
+            date: new Date().toISOString().split('T')[0],
+            creditDays: '30', paymentMode: 'Bank',
+            introLine: 'We Are Pleased To Submit Our Monthly Invoice For The Supply Of Manpower',
+            items: [{ name: '', qty: 1, unit: 'Hours', rate: 0, dis: 0, vat: 15 }]
+        });
+    }
+
+    function renderHistory() {
+        const tbody = document.getElementById('historyTableBody');
+        const list = getList(INV_KEY);
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-slate-400 py-6">No saved invoices yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map((inv, idx) => {
+            const t = computeInvoiceTotals(inv);
+            return `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2.5 font-bold">#${escapeHtml(inv.invoiceNo)}</td>
+                    <td class="px-4 py-2.5">${escapeHtml(inv.date)}</td>
+                    <td class="px-4 py-2.5">${escapeHtml(inv.clientName || '-')}</td>
+                    <td class="px-4 py-2.5 text-right">${t.net.toFixed(2)}</td>
+                    <td class="px-4 py-2.5 text-right">${t.vat.toFixed(2)}</td>
+                    <td class="px-4 py-2.5 text-right font-bold text-emerald-700">${t.grand.toFixed(2)}</td>
+                    <td class="px-4 py-2.5 text-center space-x-2">
+                        <button onclick="loadInvoiceByIdx(${idx})" class="text-blue-600 hover:underline font-semibold">Open</button>
+                        <button onclick="deleteInvoiceByIdx(${idx})" class="text-rose-600 hover:underline font-semibold">Delete</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function loadInvoiceByIdx(idx) {
+        const inv = getList(INV_KEY)[idx];
+        if (inv) loadInvoiceToEditor(inv);
+    }
+
+    function deleteInvoiceByIdx(idx) {
+        const list = getList(INV_KEY);
+        list.splice(idx, 1);
+        storeSet(INV_KEY, JSON.stringify(list));
+        document.getElementById('savedCount').textContent = list.length;
+        renderHistory();
+        showToast('Invoice deleted.', 'bg-amber-600');
+    }
+
+    // Customers
+    function populateCustomerDropdown() {
+        const sel = document.getElementById('customerDropdown');
+        const list = getList(CUST_KEY);
+        sel.innerHTML = '<option value="">-- Select Customer --</option>' +
+            list.map((c, i) => `<option value="${i}">${escapeHtml(c.name)}</option>`).join('');
+    }
+
+    function selectCustomerFromDropdown() {
+        const idx = document.getElementById('customerDropdown').value;
+        if (idx === '') return;
+        const c = getList(CUST_KEY)[parseInt(idx, 10)];
+        if (c) {
+            document.getElementById('clientName').value = c.name || '';
+            document.getElementById('clientArabic').value = c.arabic || '';
+            document.getElementById('clientAddress').value = c.address || '';
+            document.getElementById('clientVat').value = c.vat || '';
+            document.getElementById('clientCr').value = c.cr || '';
+        }
+    }
+
+    function renderCustomers() {
+        const list = getList(CUST_KEY);
+        document.getElementById('customersTableBody').innerHTML = list.map((c, i) => `
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-2.5"><div class="font-bold">${escapeHtml(c.name)}</div><div class="text-[10px] text-slate-400">${escapeHtml(c.arabic)}</div></td>
+                <td class="px-4 py-2.5">${escapeHtml(c.address)}</td>
+                <td class="px-4 py-2.5">${escapeHtml(c.vat)}</td>
+                <td class="px-4 py-2.5">${escapeHtml(c.cr)}</td>
+                <td class="px-4 py-2.5 text-center space-x-2">
+                    <button onclick="editCustomer(${i})" class="text-blue-600 hover:underline font-semibold">Edit</button>
+                    <button onclick="deleteCustomer(${i})" class="text-rose-600 hover:underline font-semibold">Delete</button>
+                </td>
+            </tr>
+        `).join('') || '<tr><td colspan="5" class="text-center text-slate-400 py-6">No customers yet.</td></tr>';
+        populateCustomerDropdown();
+    }
+
+    function saveCustomer() {
+        const name = document.getElementById('custEngName').value.trim();
+        if (!name) return showToast('Enter customer name', 'bg-rose-600');
+        const obj = {
+            name,
+            arabic: document.getElementById('custArName').value.trim(),
+            address: document.getElementById('custAddress').value.trim(),
+            vat: document.getElementById('custVat').value.trim(),
+            cr: document.getElementById('custCr').value.trim()
+        };
+        const list = getList(CUST_KEY);
+        const idx = parseInt(document.getElementById('editCustIndex').value, 10);
+        if (idx >= 0) list[idx] = obj; else list.push(obj);
+        storeSet(CUST_KEY, JSON.stringify(list));
+        ['custEngName', 'custArName', 'custAddress', 'custVat', 'custCr'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('editCustIndex').value = '-1';
+        renderCustomers();
+        showToast('Customer saved!');
+    }
+
+    function editCustomer(i) {
+        const c = getList(CUST_KEY)[i];
+        if (!c) return;
+        document.getElementById('editCustIndex').value = String(i);
+        document.getElementById('custEngName').value = c.name || '';
+        document.getElementById('custArName').value = c.arabic || '';
+        document.getElementById('custAddress').value = c.address || '';
+        document.getElementById('custVat').value = c.vat || '';
+        document.getElementById('custCr').value = c.cr || '';
+    }
+
+    function deleteCustomer(i) {
+        const list = getList(CUST_KEY);
+        list.splice(i, 1);
+        storeSet(CUST_KEY, JSON.stringify(list));
+        renderCustomers();
+        showToast('Customer deleted.', 'bg-amber-600');
+    }
+
+    // Expenses
+    function addExpense() {
+        const amount = parseFloat(document.getElementById('expAmount').value) || 0;
+        if (!amount) return showToast('Enter a valid amount', 'bg-rose-600');
+        const list = getList(EXP_KEY);
+        list.unshift({
+            date: document.getElementById('expDate').value || new Date().toISOString().split('T')[0],
+            category: document.getElementById('expCategory').value,
+            desc: document.getElementById('expDesc').value.trim(),
+            amount
+        });
+        storeSet(EXP_KEY, JSON.stringify(list));
+        document.getElementById('expDesc').value = '';
+        document.getElementById('expAmount').value = '';
+        renderExpenses();
+        showToast('Expense recorded!');
+    }
+
+    function renderExpenses() {
+        const list = getList(EXP_KEY);
+        document.getElementById('expensesTableBody').innerHTML = list.map((e, i) => `
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-2.5">${escapeHtml(e.date)}</td>
+                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full bg-slate-100 font-semibold">${escapeHtml(e.category)}</span></td>
+                <td class="px-4 py-2.5">${escapeHtml(e.desc)}</td>
+                <td class="px-4 py-2.5 text-right font-bold text-rose-600">${Number(e.amount).toFixed(2)}</td>
+                <td class="px-4 py-2.5 text-center"><button onclick="deleteExpense(${i})" class="text-rose-600 hover:underline font-semibold">Delete</button></td>
+            </tr>
+        `).join('') || '<tr><td colspan="5" class="text-center text-slate-400 py-6">No expenses recorded yet.</td></tr>';
+    }
+
+    function deleteExpense(i) {
+        const list = getList(EXP_KEY);
+        list.splice(i, 1);
+        storeSet(EXP_KEY, JSON.stringify(list));
+        renderExpenses();
+    }
+
+    // Payroll
+    function addPayroll() {
+        const name = document.getElementById('payName').value.trim();
+        if (!name) return showToast('Enter worker name', 'bg-rose-600');
+        const list = getList(PAY_KEY);
+        list.unshift({
+            name,
+            trade: document.getElementById('payTrade').value.trim() || 'Worker',
+            hours: parseFloat(document.getElementById('payHours').value) || 0,
+            rate: parseFloat(document.getElementById('payRate').value) || 0
+        });
+        storeSet(PAY_KEY, JSON.stringify(list));
+        ['payName', 'payTrade', 'payHours', 'payRate'].forEach(id => document.getElementById(id).value = '');
+        renderPayroll();
+        showToast('Payroll entry added!');
+    }
+
+    function renderPayroll() {
+        const list = getList(PAY_KEY);
+        document.getElementById('payrollTableBody').innerHTML = list.map((p, i) => `
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-2.5 font-bold">${escapeHtml(p.name)}</td>
+                <td class="px-4 py-2.5">${escapeHtml(p.trade)}</td>
+                <td class="px-4 py-2.5 text-right">${Number(p.hours).toFixed(1)}</td>
+                <td class="px-4 py-2.5 text-right">${Number(p.rate).toFixed(2)}</td>
+                <td class="px-4 py-2.5 text-right font-bold text-emerald-700">${(p.hours * p.rate).toFixed(2)}</td>
+                <td class="px-4 py-2.5 text-center"><button onclick="deletePayroll(${i})" class="text-rose-600 hover:underline font-semibold">Delete</button></td>
+            </tr>
+        `).join('') || '<tr><td colspan="6" class="text-center text-slate-400 py-6">No payroll entries yet.</td></tr>';
+    }
+
+    function deletePayroll(i) {
+        const list = getList(PAY_KEY);
+        list.splice(i, 1);
+        storeSet(PAY_KEY, JSON.stringify(list));
+        renderPayroll();
+    }
+
+    // Settings
+    function applySettings() {
+        const s = getSettings();
+        document.getElementById('setCompanyName').value = s.companyName || '';
+        document.getElementById('setCr').value = s.cr || '';
+        document.getElementById('setVat').value = s.vat || '';
+        document.getElementById('setAddress').value = s.address || '';
+        document.getElementById('setBank').value = s.bank || '';
+        document.getElementById('setIban').value = s.iban || '';
+
+        document.getElementById('sellerName').value = s.companyName || '';
+        document.getElementById('sellerVat').value = s.vat || '';
+        document.getElementById('sellerCrDisplay').textContent = s.cr || '';
+        document.getElementById('sellerAddressDisplay').textContent = s.address || '';
+        document.getElementById('bankNameDisplay').textContent = s.bank || '';
+        document.getElementById('ibanDisplay').textContent = s.iban || '';
+    }
+
+    function saveSettings() {
+        const s = {
+            companyName: document.getElementById('setCompanyName').value.trim(),
+            cr: document.getElementById('setCr').value.trim(),
+            vat: document.getElementById('setVat').value.trim(),
+            address: document.getElementById('setAddress').value.trim(),
+            bank: document.getElementById('setBank').value.trim(),
+            iban: document.getElementById('setIban').value.trim()
+        };
+        storeSet(SET_KEY, JSON.stringify(s));
+        applySettings();
+        calculateTotals();
+        showToast('Company settings updated!');
+    }
+
+    // Init on load
+    window.addEventListener('DOMContentLoaded', () => {
+        if (!getList(CUST_KEY).length) storeSet(CUST_KEY, JSON.stringify([DEFAULT_CUSTOMER]));
+        document.getElementById('expDate').value = new Date().toISOString().split('T')[0];
+
+        applySettings();
+        populateCustomerDropdown();
+        renderCustomers();
+        renderHistory();
+        renderExpenses();
+        renderPayroll();
+        createBlankInvoice(true);
+        showSection('dashboardSection');
+        applyAuthState();
+    });
+</script>
+</body>
+</html>
